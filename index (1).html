@@ -1,0 +1,816 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#070B16">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="BLACKOUT">
+<title>BLACKOUT – Know Before the Lights Go Off</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23070B16'/%3E%3Cpath d='M36 6 16 36h14l-4 22 22-32H34z' fill='%23FFD60A'/%3E%3C/svg%3E">
+<style>
+:root{
+  --bg:#070B16; --panel:#0F1730; --line:#1E2A4A; --text:#EEF1F8; --dim:#98A2BC;
+  --yellow:#FFD60A; --green:#2ECC71; --amber:#FF9F1C; --red:#FF453A; --grey:#8A93A6;
+  --r:14px;
+}
+*{box-sizing:border-box;margin:0}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{background:var(--bg);color:var(--text);font:16px/1.5 Roboto,"Segoe UI",system-ui,sans-serif;
+  padding-top:env(safe-area-inset-top);}
+button,select,input{font:inherit;color:inherit}
+main{max-width:640px;margin:0 auto;padding:16px 16px 96px}
+h1{font-size:1.15rem;font-weight:700;letter-spacing:.02em}
+h2{font-size:1.05rem;font-weight:600;margin-bottom:8px}
+.top{display:flex;align-items:center;gap:10px;padding:14px 16px;max-width:640px;margin:0 auto}
+.top svg{width:26px;height:26px}
+.top small{color:var(--dim);display:block;font-size:.78rem;line-height:1.2}
+.view{display:none}.view.on{display:block}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:16px;margin-bottom:12px}
+.muted{color:var(--dim);font-size:.9rem}
+.lamp{display:flex;flex-direction:column;align-items:center;text-align:center;padding:26px 16px}
+.lamp svg{width:168px;height:168px}
+.lamp .state{font-size:1.5rem;font-weight:700;margin-top:10px}
+.lamp .where{color:var(--dim);margin-top:2px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 18px;border-radius:12px;
+  border:1px solid var(--line);background:var(--panel);cursor:pointer}
+.btn.primary{background:var(--yellow);color:#14110A;border-color:var(--yellow);font-weight:700}
+.btn.danger{color:var(--red)}
+.btn:focus-visible,select:focus-visible,input:focus-visible,nav button:focus-visible{outline:3px solid var(--yellow);outline-offset:2px}
+.row{display:flex;gap:10px;flex-wrap:wrap}.row>*{flex:1}
+label{display:block;font-size:.88rem;color:var(--dim);margin:12px 0 4px}
+select,input[type=text],input[type=password]{width:100%;min-height:48px;padding:0 12px;border-radius:12px;border:1px solid var(--line);background:#0A1126}
+.chk{display:flex;gap:10px;align-items:flex-start;margin:14px 0;color:var(--text);font-size:.92rem}
+.chk input{width:22px;height:22px;margin-top:2px;accent-color:var(--yellow)}
+.pill{display:inline-block;padding:2px 10px;border-radius:99px;font-size:.78rem;border:1px solid var(--line);color:var(--dim)}
+.pill.warn{color:var(--amber);border-color:var(--amber)}
+.pill.bad{color:var(--red);border-color:var(--red)}
+a{color:var(--yellow)}
+.sub{color:var(--dim);font-size:.85rem}
+.item{display:flex;justify-content:space-between;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
+.item:last-child{border-bottom:0}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:8px}
+#map{height:56vh;min-height:320px;border-radius:var(--r);border:1px solid var(--line)}
+nav{position:fixed;left:0;right:0;bottom:0;background:#0A1126;border-top:1px solid var(--line);display:flex;justify-content:center;
+  padding-bottom:env(safe-area-inset-bottom)}
+nav div{display:flex;width:100%;max-width:640px}
+nav button{flex:1;background:none;border:0;padding:10px 4px 8px;color:var(--dim);font-size:.7rem;cursor:pointer;min-height:56px}
+nav button svg{display:block;margin:0 auto 2px;width:22px;height:22px;fill:currentColor}
+nav button[aria-current=page]{color:var(--yellow)}
+#toast{position:fixed;left:50%;bottom:84px;transform:translateX(-50%);background:var(--yellow);color:#14110A;padding:10px 16px;border-radius:12px;font-weight:600;opacity:0;pointer-events:none;transition:opacity .2s;max-width:90%}
+#toast.on{opacity:1}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+@keyframes flick{0%,100%{opacity:1}50%{opacity:.55}}
+.lamp.unknown .bolt{animation:flick 2.4s ease-in-out infinite}
+</style>
+</head>
+<body>
+<div id="bar" role="status" hidden style="background:var(--amber);color:#14110A;padding:8px 16px;text-align:center;font-size:.9rem;cursor:pointer"></div>
+<header class="top">
+  <svg viewBox="0 0 64 64" aria-hidden="true"><path d="M36 6 16 36h14l-4 22 22-32H34z" fill="#FFD60A"/></svg>
+  <div><h1>BLACKOUT</h1><small data-t="tagline"></small></div>
+</header>
+
+<main>
+<!-- HOME -->
+<section class="view on" id="v-home" aria-label="Home">
+  <div class="card lamp unknown" id="lamp"></div>
+  <div class="card" id="offCard" hidden></div>
+  <div class="card" id="prepCard" hidden></div>
+  <div class="card"><h2 data-t="myPlaces"></h2><div id="ovBox"></div></div>
+  <div class="card">
+    <h2 data-t="quick"></h2>
+    <div class="row">
+      <button class="btn primary" id="qOff" type="button" data-t="reportOff"></button>
+      <button class="btn" id="qOn" type="button" data-t="reportOn"></button>
+    </div>
+    <p class="muted" style="margin-top:10px" data-t="reportNote"></p>
+  </div>
+  <div class="card">
+    <h2 data-t="official"></h2>
+    <div id="annBox"><p class="muted" data-t="noOfficial"></p></div>
+  </div>
+  <div class="card" id="nearCard">
+    <h2 data-t="nearby"></h2>
+    <div id="nearBox"><p class="muted" data-t="nearNone"></p></div>
+    <button class="btn" id="refreshBtn" type="button" style="margin-top:10px;min-height:40px" data-t="refresh"></button>
+  </div>
+  <div class="card">
+    <h2 data-t="risk"></h2>
+    <p class="muted" data-t="noRisk"></p>
+  </div>
+</section>
+
+<!-- MAP -->
+<section class="view" id="v-map" aria-label="Map">
+  <div id="mapMsg" class="muted" style="margin-bottom:8px"></div>
+  <div id="map"></div>
+  <p class="muted" style="margin-top:10px" data-t="mapNote"></p>
+</section>
+
+<!-- REPORT -->
+<section class="view" id="v-report" aria-label="Report">
+  <div class="card">
+    <h2 data-t="newReport"></h2>
+    <label for="rType" data-t="whatHappened"></label>
+    <select id="rType">
+      <option value="POWER_OFF" data-t="optOff"></option>
+      <option value="POWER_RESTORED" data-t="optOn"></option>
+    </select>
+    <label for="rScope" data-t="howWide"></label>
+    <select id="rScope">
+      <option value="NEIGHBOURHOOD" data-t="scNb"></option>
+      <option value="SINGLE_BUILDING" data-t="scBld"></option>
+      <option value="LOCAL_FAULT" data-t="scFault"></option>
+    </select>
+    <label for="rPlace" data-t="forPlace"></label>
+    <select id="rPlace"></select>
+    <label class="chk"><input type="checkbox" id="rGeo"><span data-t="geoConsent"></span></label>
+    <button class="btn primary" id="rSend" type="button" style="width:100%" data-t="saveReport"></button>
+    <p class="muted" style="margin-top:10px" id="rHint"></p>
+  </div>
+</section>
+
+<!-- ALERTS -->
+<section class="view" id="v-alerts" aria-label="Alerts">
+  <div class="card"><h2 data-t="alertsTitle"></h2><div id="alBox"></div></div>
+  <div class="card">
+    <h2 data-t="notifTitle"></h2>
+    <label class="chk"><input type="checkbox" data-pref="notify"><span data-t="notifyLabel"></span></label>
+    <label class="chk"><input type="checkbox" data-pref="out"><span data-t="tOut"></span></label>
+    <label class="chk"><input type="checkbox" data-pref="res"><span data-t="tRes"></span></label>
+    <label class="chk"><input type="checkbox" data-pref="ann"><span data-t="tAnn"></span></label>
+    <p class="muted" data-t="notifNote"></p>
+  </div>
+</section>
+
+<!-- HISTORY -->
+<section class="view" id="v-history" aria-label="History">
+  <div class="card"><h2 data-t="reliability"></h2><div id="relBox"></div></div>
+  <div class="card"><h2 data-t="patterns"></h2><div id="patBox"></div></div>
+  <div class="card">
+    <h2 data-t="yourReports"></h2>
+    <div id="hList"></div>
+  </div>
+  <div class="row" style="margin-bottom:12px"><button class="btn" id="exCsv" type="button" data-t="exportCsv"></button><button class="btn" id="exJson" type="button" data-t="exportJson"></button></div>
+  <button class="btn danger" id="hClear" type="button" data-t="clearAll"></button>
+</section>
+
+<!-- PLACES / PROFILE -->
+<section class="view" id="v-places" aria-label="Places">
+  <div class="card" id="installCard">
+    <h2 data-t="installTitle"></h2>
+    <p class="muted" data-t="installText"></p>
+    <button class="btn primary" id="installBtn" type="button" style="width:100%;margin-top:12px" data-t="installBtn" hidden></button>
+  </div>
+  <div class="card">
+    <h2 data-t="account"></h2>
+    <div id="acctBox"></div>
+  </div>
+  <div class="card">
+    <h2 data-t="addPlace"></h2>
+    <label for="pRegion" data-t="region"></label>
+    <select id="pRegion"></select>
+    <label for="pKind" data-t="kind"></label>
+    <select id="pKind"></select>
+    <label for="pName" data-t="community"></label>
+    <input type="text" id="pName" maxlength="80" autocomplete="off" placeholder="e.g. Madina, Adenta, Kejetia">
+    <button class="btn primary" id="pAdd" type="button" style="width:100%;margin-top:14px" data-t="savePlace"></button>
+  </div>
+  <div class="card">
+    <h2 data-t="savedPlaces"></h2>
+    <div id="pList"></div>
+  </div>
+  <div class="card">
+    <h2 data-t="privacy"></h2>
+    <p class="muted" data-t="privacyText"></p>
+    <label class="chk"><input type="checkbox" data-pref="geoDefault"><span data-t="prGeo"></span></label>
+    <label class="chk"><input type="checkbox" data-pref="fine"><span data-t="prFine"></span></label>
+    <label class="chk"><input type="checkbox" data-pref="low"><span data-t="prLow"></span></label>
+    <div class="row"><button class="btn danger" id="delDev" type="button" data-t="delDev"></button><button class="btn danger" id="delSrv" type="button" data-t="delSrv"></button></div>
+  </div>
+</section>
+</main>
+
+<div id="toast" role="status" aria-live="polite"></div>
+
+<nav aria-label="Main">
+  <div>
+    <button data-go="home" aria-current="page"><svg viewBox="0 0 24 24"><path d="M12 3 2 12h3v8h5v-5h4v5h5v-8h3z"/></svg><span data-t="navHome"></span></button>
+    <button data-go="map"><svg viewBox="0 0 24 24"><path d="M12 2a7 7 0 0 0-7 7c0 5 7 13 7 13s7-8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6a2.5 2.5 0 0 1 0 5.500z"/></svg><span data-t="navMap"></span></button>
+    <button data-go="report"><svg viewBox="0 0 24 24"><path d="M13 2 4 14h6l-1 8 9-12h-6z"/></svg><span data-t="navReport"></span></button>
+    <button data-go="alerts"><svg viewBox="0 0 24 24"><path d="M12 22a2 2 0 0 0 2-2h-4a2 2 0 0 0 2 2zm6-6v-5a6 6 0 0 0-5-5.900V4a1 1 0 0 0-2 0v1.100A6 6 0 0 0 6 11v5l-2 2v1h16v-1z"/></svg><span data-t="navAlerts"></span></button>
+    <button data-go="history"><svg viewBox="0 0 24 24"><path d="M13 3a9 9 0 1 0 9 9h-2a7 7 0 1 1-2-4.900L14 10h8V2l-3.100 3.100A9 9 0 0 0 13 3zm-1 5v5l4 2 .8-1.500-3.300-1.700V8z"/></svg><span data-t="navHistory"></span></button>
+    <button data-go="places"><svg viewBox="0 0 24 24"><path d="M12 12a5 5 0 1 0 0-10 5 5 0 0 0 0 10zm0 2c-4 0-8 2-8 5v3h16v-3c0-3-4-5-8-5z"/></svg><span data-t="navPlaces"></span></button>
+  </div>
+</nav>
+
+<script>
+"use strict";
+/* ---------- Config ----------
+   Leave empty to run fully on-device. When the Supabase backend exists, fill both in.
+   The anon key is public by design; Row Level Security must protect the table.
+   Never put a service-role key here. */
+const CONFIG = { SUPABASE_URL: "", SUPABASE_ANON_KEY: "" };
+
+/* ---------- Localisation (add languages here) ---------- */
+const STR = { en: {
+  tagline:"Know before the lights go off.",
+  quick:"Report what’s happening", reportOff:"Power is off", reportOn:"Power is back",
+  reportNote:"Reports are saved on your device and marked unverified until confirmed by other signals.",
+  official:"Official maintenance", noOfficial:"No official announcements have been loaded. BLACKOUT will show ECG and GRIDCo notices here once the source monitor is connected.",
+  risk:"Outage risk", noRisk:"Insufficient data to produce a reliable prediction.",
+  mapNote:"Pins show your own reports and areas with community reports. Shared locations are rounded to about 1 km and appear only when two or more accounts supply one.",
+  newReport:"New report", whatHappened:"What happened?", optOff:"Power went off", optOn:"Power came back",
+  howWide:"How far does it reach?", scNb:"Whole neighbourhood", scBld:"Only my building", scFault:"Possible fault in my wiring",
+  forPlace:"Place", geoConsent:"Attach my approximate location to this report. Optional.",
+  saveReport:"Save report", yourReports:"Your reports", clearAll:"Delete all reports on this device",
+  addPlace:"Add a place", region:"Region", community:"Community or town", savePlace:"Save place",
+  savedPlaces:"Saved places", privacy:"Privacy",
+  privacyText:"Reports are saved on this device. If you sign in they are also sent to BLACKOUT. Other people only see a summary per community, never your account or exact location, and location is attached only when you tick the box.",
+  navHome:"Home", navMap:"Map", navReport:"Report", navHistory:"History", navPlaces:"Places",
+  unknown:"Status unknown", noVerified:"No verified information for", addFirst:"Add a place to get started",
+  lastReport:"Your last report", unverified:"unverified", synced:"synced", pending:"saved on device",
+  noReports:"No reports yet.", noPlaces:"No saved places yet.", remove:"Remove",
+  needPlace:"Add a place first.", saved:"Report saved.", dup:"You already sent that a moment ago.",
+  placeAdded:"Place saved.", placeExists:"That place is already saved.", needName:"Enter a community name.",
+  geoFail:"Could not get location. Report saved without it.", hintNoPlace:"Add a place under Places before reporting.",
+  confirmClear:"Delete all reports from this device?", off:"Power off", on:"Power restored",
+  nb:"Whole neighbourhood", bld:"Single building", fault:"Possible local fault", ago:"ago", now:"just now",
+  installTitle:"Install BLACKOUT", installText:"Add BLACKOUT to your home screen to open it like an app. If no Install button appears, open your browser menu and choose “Add to Home screen” or “Install app”.", installBtn:"Install app",
+  nearby:"Nearby activity", nearNone:"No recent reports in your region.", refresh:"Refresh",
+  account:"Account", email:"Email", password:"Password (8+ characters)", signIn:"Sign in", createAccount:"Create account", signOut:"Sign out",
+  whyAccount:"An account lets you share reports with your community and helps stop false reports. You can still save reports on this device without one.",
+  noBackend:"Not connected to the BLACKOUT server yet. Reports stay on this device.",
+  authInvalid:"Enter an email and a password of at least 8 characters.", authFail:"Could not sign in.", checkEmail:"Check your email to confirm your account, then sign in.",
+  signedIn:"Signed in.", savedSignIn:"Saved on this device. Sign in under Places to share it.",
+  stSupported:"Outage reported by neighbours", stUnverified:"Outage reported, not yet verified", stRestored:"Power reported restored", stRestoredUnv:"Restoration reported, not yet verified",
+  noRecent:"No recent reports", noRecentSub:"Nobody has reported for this community in the last 4 hours. This does not confirm that power is on.",
+  accounts:"accounts", updated:"Updated", serverDown:"Could not reach the server. Showing the last result from",
+  notAccepted:"not accepted", annNone:"No verified announcements for your region.", annListed:"Your community is listed",
+  annSource:"Added from an official source by a BLACKOUT administrator", readOriginal:"Read the original notice", offlineLive:"You are offline.",
+  myPlaces:"My places", noLive:"No live data", kind:"Type of place",
+  k_Home:"Home", k_Work:"Work", k_School:"School", k_Business:"Business", k_Family:"Family", k_Other:"Other",
+  offNow:"You reported power off {x} ago.", offHint:"Tap “Power is back” when it returns so your history stays accurate.",
+  prepTitle:"Prepare", tip1:"Charge phones and power banks while you can.", tip2:"Unplug sensitive appliances to protect them from surges when power returns.",
+  tip3:"Keep fridge and freezer doors closed to keep food cold longer.", tip4:"Use torches or battery lamps instead of candles.", tip5:"Stay away from fallen or sagging power lines and report them to the utility.",
+  navAlerts:"Alerts", alertsTitle:"Alerts for your places", noAlerts:"No alerts yet. They appear here when community reports or official notices affect a saved place.",
+  notifTitle:"Notification settings", notifyLabel:"Show device notifications while BLACKOUT is open", tOut:"Outage alerts", tRes:"Restoration alerts", tAnn:"Official maintenance notices",
+  notifNote:"The same alert is never repeated within 30 minutes. Notifications appear only while the app is open. Background push needs the server and is not built yet.",
+  notifDenied:"Notifications are blocked in your browser settings.", vCommunity:"Community reports, not officially confirmed", vOfficial:"Official notice added by an administrator", srcCommunity:"Community reports",
+  reliability:"Reliability (this device)", relLine:"Last 30 days: {n} outage(s), average {avg}, {h} h without power, from {m} reports on this device.",
+  scoreNote:"Community Power Score = 100 − 4 per outage − 1 per hour without power (minimum 0). It uses only reports from this device and is not an official ECG or PURC rating.",
+  relNeed:"Not enough reports for a score yet. At least 3 outages in 30 days are needed.",
+  patterns:"Patterns in your reports", patNone:"Insufficient data to show a pattern. At least 5 reported outages are needed.",
+  patLine:"{k} of {n} reported outages started between {w}.", patNote:"This describes past reports. It is not a forecast.",
+  exportCsv:"Export CSV", exportJson:"Export JSON", loadMap:"Load map (uses mobile data)",
+  prGeo:"Attach my location to reports by default", prFine:"Use more precise location (about 100 m instead of about 1 km)", prLow:"Low-data mode: no auto-refresh, load the map only when I ask",
+  delDev:"Delete data on this device", delSrv:"Delete my reports from the server", confirmDelDev:"Delete all reports, places and alerts from this device and sign out?",
+  confirmDelSrv:"Delete all your reports from the BLACKOUT server? Copies on this device stay.", deleted:"Deleted.", needSignIn:"Sign in first.",
+  offlineBar:"You are offline. Showing saved information.", waiting:"{n} report(s) waiting to sync.", tapSync:"Tap to sync.",
+  mapOffline:"The map library could not load. Check your connection and reload.", noPins:"No located reports yet."
+}};
+let LANG = "en";
+const t = k => (STR[LANG] && STR[LANG][k]) || STR.en[k] || k;
+
+/* ---------- Ghana regions (communities are user-entered until a gazetteer is loaded) ---------- */
+const REGIONS = ["Ahafo","Ashanti","Bono","Bono East","Central","Eastern","Greater Accra","North East","Northern","Oti","Savannah","Upper East","Upper West","Volta","Western","Western North"];
+
+/* ---------- Safe storage ---------- */
+const store = {
+  get(k, d){ try{ const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; }catch(e){ return d; } },
+  set(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); return true; }catch(e){ return false; } }
+};
+let reports = store.get("bo_reports", []);
+let places  = store.get("bo_places", []);
+let selected = store.get("bo_selected", null);
+
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36)+Math.random().toString(36).slice(2));
+
+function ago(ms){
+  const m = Math.max(0, Math.floor((Date.now()-ms)/60000));
+  if(m < 1) return t("now");
+  if(m < 60) return m+" min "+t("ago");
+  if(m < 1440) return Math.floor(m/60)+" h "+t("ago");
+  return Math.floor(m/1440)+" d "+t("ago");
+}
+function toast(msg){
+  const el = $("#toast"); el.textContent = msg; el.classList.add("on");
+  clearTimeout(toast._t); toast._t = setTimeout(()=>el.classList.remove("on"), 2600);
+}
+const label = {
+  type:  r => r.type === "POWER_OFF" ? t("off") : t("on"),
+  scope: r => ({NEIGHBOURHOOD:t("nb"),SINGLE_BUILDING:t("bld"),LOCAL_FAULT:t("fault")})[r.scope]
+};
+const place = p => p.name + ", " + p.region;
+
+/* ---------- Rendering ---------- */
+function renderStatic(){
+  document.querySelectorAll("[data-t]").forEach(el => { el.textContent = t(el.dataset.t); });
+}
+const norm = x => String(x).toLowerCase().replace(/\s+/g," ").trim();
+const ST = {
+  COMMUNITY_SUPPORTED:{c:"var(--red)",k:"stSupported"},
+  UNVERIFIED:{c:"var(--amber)",k:"stUnverified"},
+  RESTORED:{c:"var(--green)",k:"stRestored"},
+  RESTORED_UNVERIFIED:{c:"var(--green)",k:"stRestoredUnv"}
+};
+let live = store.get("bo_live", null); /* {at, rows, ann, error} */
+function liveNote(){
+  if(!hasBackend()) return "";
+  if(!live) return navigator.onLine ? "" : t("offlineLive");
+  return (live.error ? t("serverDown")+" " : t("updated")+" ")+ago(live.at);
+}
+function renderLamp(){
+  const el = $("#lamp");
+  const sel = places.find(p => p.id === selected);
+  const row = (sel && live && live.rows) ? live.rows.find(r => norm(r.community)===norm(sel.name) && r.region===sel.region) : null;
+  const info = row ? ST[row.status] : null;
+  const col = info ? info.c : "var(--grey)";
+  const hex = info ? col : "#8A93A6";
+  const bolt = '<path class="bolt" d="M92 34 62 88h22l-6 46 40-60H94z" fill="#FFD60A" opacity=".9"/>';
+  const ring = '<circle cx="84" cy="84" r="74" fill="none" stroke="'+hex+'" stroke-width="6"'+(info?'':' stroke-dasharray="3 9"')+' stroke-linecap="round"/>';
+  let title = t("unknown"), sub = "";
+  if(!sel){ sub = t("addFirst"); }
+  else if(info){
+    title = t(info.k);
+    sub = place(sel);
+    const n = row.status.indexOf("RESTORED")===0 ? row.on_accounts : row.off_accounts;
+    sub += "\n"+n+" "+t("accounts")+" · "+ago(new Date(row.last_report_at).getTime());
+  } else if(hasBackend() && live && !live.error){
+    title = t("noRecent"); sub = place(sel)+"\n"+t("noRecentSub");
+  } else {
+    sub = t("noVerified")+" "+place(sel);
+  }
+  if(sel){
+    const last = reports.find(r => r.placeId === sel.id);
+    if(last) sub += "\n"+t("lastReport")+": "+label.type(last).toLowerCase()+", "+ago(last.at)+" ("+t("unverified")+")";
+  }
+  const ln = liveNote(); if(ln) sub += "\n"+ln;
+  el.classList.toggle("unknown", !info);
+  el.innerHTML = '<svg viewBox="0 0 168 168" role="img" aria-label="'+esc(title)+'">'+ring+bolt+'</svg>'+
+    '<div class="state" style="color:'+col+'">'+esc(title)+'</div>'+
+    '<div class="where" style="white-space:pre-line">'+esc(sub)+'</div>';
+}
+function renderNearby(){
+  const box = $("#nearBox"); if(!box) return;
+  const sel = places.find(p => p.id === selected);
+  const rows = (live && live.rows || []).filter(r => !(sel && norm(r.community)===norm(sel.name) && r.region===sel.region)).slice(0,8);
+  if(!rows.length){ box.innerHTML = '<p class="muted">'+t("nearNone")+'</p>'; return; }
+  box.innerHTML = rows.map(r => { const i = ST[r.status]; if(!i) return "";
+    return '<div class="item"><div><span class="dot" style="background:'+i.c+'"></span><strong>'+esc(r.community)+'</strong><div class="muted">'+t(i.k)+'</div></div><div class="muted">'+ago(new Date(r.last_report_at).getTime())+'</div></div>'; }).join("");
+}
+function fmtWin(a,b){
+  const f = d => new Date(d).toLocaleString([], {weekday:"short", day:"numeric", month:"short", hour:"2-digit", minute:"2-digit"});
+  if(a && b) return f(a)+" – "+f(b);
+  return a ? f(a) : (b ? "until "+f(b) : "");
+}
+function renderAnn(){
+  const box = $("#annBox"); if(!box) return;
+  if(!hasBackend()){ box.innerHTML = '<p class="muted">'+t("noOfficial")+'</p>'; return; }
+  const sel = places.find(p => p.id === selected);
+  let list = (live && live.ann) || [];
+  if(sel) list = list.filter(a => !a.regions || a.regions.name === sel.region);
+  const listed = a => sel && (a.areas||[]).some(x => norm(x)===norm(sel.name));
+  list = list.slice().sort((a,b) => (listed(b)?1:0)-(listed(a)?1:0)).slice(0,5);
+  if(!list.length){ box.innerHTML = '<p class="muted">'+t("annNone")+'</p>'; return; }
+  box.innerHTML = list.map(a => {
+    const url = /^https:\/\//.test(a.source_url||"") ? '<div class="sub"><a href="'+esc(a.source_url)+'" target="_blank" rel="noopener noreferrer">'+t("readOriginal")+'</a></div>' : "";
+    return '<div class="item"><div><strong>'+esc(a.source)+': '+esc(a.title)+'</strong>'+
+      (a.starts_at||a.ends_at ? '<div class="muted">'+esc(fmtWin(a.starts_at,a.ends_at))+'</div>' : '')+
+      ((a.areas||[]).length ? '<div class="sub">'+esc(a.areas.join(", "))+'</div>' : '')+
+      (listed(a) ? '<span class="pill warn">'+t("annListed")+'</span> ' : '')+
+      '<div class="sub">'+t("annSource")+'</div>'+url+'</div></div>';
+  }).join("");
+}
+function renderAccount(){
+  const el = $("#acctBox"); if(!el) return;
+  if(!hasBackend()){ el.innerHTML = '<p class="muted">'+t("noBackend")+'</p>'; return; }
+  if(session){
+    el.innerHTML = '<p>'+esc(session.email||"")+'</p><button class="btn" data-act="out" type="button" style="margin-top:10px">'+t("signOut")+'</button>';
+  } else {
+    el.innerHTML = '<label for="aEmail">'+t("email")+'</label><input type="text" id="aEmail" inputmode="email" autocomplete="email">'+
+      '<label for="aPass">'+t("password")+'</label><input type="password" id="aPass" autocomplete="current-password">'+
+      '<div class="row" style="margin-top:14px"><button class="btn primary" data-act="in" type="button">'+t("signIn")+'</button><button class="btn" data-act="up" type="button">'+t("createAccount")+'</button></div>'+
+      '<p class="muted" style="margin-top:10px">'+t("whyAccount")+'</p>';
+  }
+}
+function renderPlaceSelects(){
+  const opts = places.map(p => '<option value="'+esc(p.id)+'"'+(p.id===selected?" selected":"")+'>'+esc(place(p))+'</option>').join("");
+  $("#rPlace").innerHTML = opts;
+  $("#rHint").textContent = places.length ? "" : t("hintNoPlace");
+  $("#pRegion").innerHTML = REGIONS.map(r => '<option>'+esc(r)+'</option>').join("");
+  $("#pKind").innerHTML = KINDS.map(k => '<option value="'+k+'">'+esc(t("k_"+k))+'</option>').join("");
+}
+function renderPlaces(){
+  const box = $("#pList");
+  if(!places.length){ box.innerHTML = '<p class="muted">'+t("noPlaces")+'</p>'; return; }
+  box.innerHTML = places.map(p =>
+    '<div class="item"><div><button class="btn" data-sel="'+esc(p.id)+'" style="min-height:40px'+(p.id===selected?";border-color:var(--yellow)":"")+'">'+esc(place(p))+'</button></div>'+
+    '<button class="btn danger" data-rm="'+esc(p.id)+'" style="min-height:40px">'+t("remove")+'</button></div>').join("");
+}
+function renderHistory(){
+  const box = $("#hList");
+  if(!reports.length){ box.innerHTML = '<p class="muted">'+t("noReports")+'</p>'; return; }
+  box.innerHTML = reports.map(r => {
+    const color = r.type === "POWER_OFF" ? "var(--red)" : "var(--green)";
+    return '<div class="item"><div><span class="dot" style="background:'+color+'"></span><strong>'+label.type(r)+'</strong>'+
+      '<div class="muted">'+esc(r.placeName)+' · '+label.scope(r)+'</div></div>'+
+      '<div style="text-align:right"><div class="muted">'+ago(r.at)+'</div>'+
+      '<span class="pill'+(r.rejected?" bad":(r.synced?"":" warn"))+'">'+(r.rejected?t("notAccepted"):(r.synced?t("synced"):t("pending")))+'</span></div></div>';
+  }).join("");
+}
+function renderAll(){ renderLamp(); renderHomeExtras(); renderAlerts(); renderRel(); renderPat(); renderPrefs(); updateBar(); renderNearby(); renderAnn(); renderPlaceSelects(); renderPlaces(); renderHistory(); renderAccount(); }
+
+/* ---------- Navigation ---------- */
+function go(name){
+  document.querySelectorAll(".view").forEach(v => v.classList.toggle("on", v.id === "v-"+name));
+  document.querySelectorAll("nav button").forEach(b => b.setAttribute("aria-current", b.dataset.go === name ? "page" : "false"));
+  if(name === "map") showMap();
+  if(name === "history"){ renderHistory(); renderRel(); renderPat(); }
+  if(name === "alerts") renderAlerts();
+  window.scrollTo(0,0);
+}
+document.querySelectorAll("nav button").forEach(b => b.addEventListener("click", () => go(b.dataset.go)));
+
+/* ---------- Places ---------- */
+$("#pAdd").addEventListener("click", () => {
+  const name = $("#pName").value.trim().replace(/\s+/g," ").slice(0,80);
+  const region = $("#pRegion").value;
+  if(!name){ toast(t("needName")); return; }
+  if(places.some(p => p.name.toLowerCase()===name.toLowerCase() && p.region===region)){ toast(t("placeExists")); return; }
+  const p = { id: uid(), name, region, kind: $("#pKind").value };
+  places.push(p); if(!selected) selected = p.id;
+  store.set("bo_places", places); store.set("bo_selected", selected);
+  $("#pName").value = ""; toast(t("placeAdded")); renderAll();
+});
+$("#pList").addEventListener("click", e => {
+  const s = e.target.closest("[data-sel]"), r = e.target.closest("[data-rm]");
+  if(s){ selected = s.dataset.sel; store.set("bo_selected", selected); renderAll(); }
+  if(r){
+    places = places.filter(p => p.id !== r.dataset.rm);
+    if(selected === r.dataset.rm) selected = places[0] ? places[0].id : null;
+    store.set("bo_places", places); store.set("bo_selected", selected); renderAll();
+  }
+});
+$("#rPlace").addEventListener("change", e => { selected = e.target.value; store.set("bo_selected", selected); renderLamp(); renderAnn(); renderNearby(); refreshLive(); });
+
+/* ---------- Reporting ---------- */
+function getPosition(){
+  return new Promise(res => {
+    if(!navigator.geolocation){ res(null); return; }
+    navigator.geolocation.getCurrentPosition(
+      p => res({ lat: Math.round(p.coords.latitude*(prefs.fine?1000:100))/(prefs.fine?1000:100), lng: Math.round(p.coords.longitude*(prefs.fine?1000:100))/(prefs.fine?1000:100) }),
+      () => res(null), { enableHighAccuracy:false, timeout:8000, maximumAge:60000 });
+  });
+}
+async function submit(type, scope, withGeo){
+  const sel = places.find(p => p.id === selected);
+  if(!sel){ toast(t("needPlace")); go("places"); return; }
+  const recent = reports.find(r => r.placeId===sel.id && r.type===type && Date.now()-r.at < 120000);
+  if(recent){ toast(t("dup")); return; }
+  let geo = null;
+  if(withGeo){ geo = await getPosition(); if(!geo) toast(t("geoFail")); }
+  const r = { id: uid(), type, scope, placeId: sel.id, placeName: place(sel), region: sel.region, community: sel.name,
+              lat: geo ? geo.lat : null, lng: geo ? geo.lng : null, at: Date.now(), synced:false };
+  reports.unshift(r);
+  store.set("bo_reports", reports);
+  renderAll(); toast((hasBackend() && !session) ? t("savedSignIn") : t("saved"));
+  syncQueue();
+}
+$("#qOff").addEventListener("click", () => submit("POWER_OFF","NEIGHBOURHOOD",false));
+$("#qOn").addEventListener("click", () => submit("POWER_RESTORED","NEIGHBOURHOOD",false));
+$("#rSend").addEventListener("click", async () => {
+  await submit($("#rType").value, $("#rScope").value, $("#rGeo").checked);
+  go("history");
+});
+$("#hClear").addEventListener("click", () => {
+  if(!confirm(t("confirmClear"))) return;
+  reports = []; store.set("bo_reports", reports); renderAll();
+});
+
+/* ---------- Backend: Supabase Auth + REST (inactive until CONFIG is filled) ---------- */
+const hasBackend = () => !!(CONFIG.SUPABASE_URL && CONFIG.SUPABASE_ANON_KEY);
+const baseUrl = () => CONFIG.SUPABASE_URL.replace(/\/$/,"");
+let session = store.get("bo_session", null); /* {access_token, refresh_token, expires_at, email} */
+function saveSession(v){ session = v; store.set("bo_session", v); renderAccount(); }
+function toSession(d){
+  return { access_token:d.access_token, refresh_token:d.refresh_token,
+    expires_at: d.expires_at || (Math.floor(Date.now()/1000) + (d.expires_in||3600)),
+    email: (d.user && d.user.email) || (session && session.email) || "" };
+}
+async function api(path, o){
+  o = o || {};
+  const h = Object.assign({ apikey:CONFIG.SUPABASE_ANON_KEY, "Content-Type":"application/json" }, o.headers||{});
+  let token = CONFIG.SUPABASE_ANON_KEY;
+  if(o.auth){
+    await refreshIfNeeded();
+    if(!session) throw { status:401, message:"Sign in required" };
+    token = session.access_token;
+  }
+  h.Authorization = "Bearer "+token;
+  const res = await fetch(baseUrl()+path, { method:o.method||"GET", headers:h, body:o.body ? JSON.stringify(o.body) : undefined });
+  const txt = await res.text(); let data = null;
+  try{ data = txt ? JSON.parse(txt) : null; }catch(e){ data = { message:txt }; }
+  if(!res.ok) throw { status:res.status, message:(data && (data.message || data.msg || data.error_description || data.error)) || ("HTTP "+res.status) };
+  return data;
+}
+async function refreshIfNeeded(){
+  if(!session || session.expires_at - Date.now()/1000 > 60) return;
+  try{
+    saveSession(toSession(await api("/auth/v1/token?grant_type=refresh_token", { method:"POST", body:{ refresh_token:session.refresh_token } })));
+  }catch(e){ if(e.status >= 400 && e.status < 500) saveSession(null); }
+}
+async function authAction(kind){
+  const email = ($("#aEmail").value||"").trim(), pw = $("#aPass").value||"";
+  if(!email || pw.length < 8){ toast(t("authInvalid")); return; }
+  try{
+    const d = await api(kind==="up" ? "/auth/v1/signup" : "/auth/v1/token?grant_type=password", { method:"POST", body:{ email, password:pw } });
+    if(!d || !d.access_token){ toast(t("checkEmail")); return; }
+    saveSession(toSession(d)); toast(t("signedIn")); syncQueue(); refreshLive();
+  }catch(e){ toast(e.message || t("authFail")); }
+}
+$("#acctBox").addEventListener("click", async e => {
+  const b = e.target.closest("[data-act]"); if(!b) return;
+  if(b.dataset.act === "out"){
+    try{ await api("/auth/v1/logout", { method:"POST", auth:true }); }catch(err){}
+    saveSession(null);
+  } else authAction(b.dataset.act);
+});
+
+async function ensureCommunity(region, name){
+  const key = region+"|"+norm(name), cache = store.get("bo_cc", {});
+  if(cache[key]) return cache[key];
+  const id = await api("/rest/v1/rpc/get_or_create_community", { method:"POST", auth:true, body:{ p_region:region, p_name:name } });
+  cache[key] = id; store.set("bo_cc", cache); return id;
+}
+let syncing = false;
+async function syncQueue(){
+  if(!hasBackend() || !session || syncing || !navigator.onLine) return;
+  syncing = true;
+  try{
+    for(const r of reports){
+      if(r.synced || r.rejected || r.localOnly) continue;
+      try{
+        const cid = await ensureCommunity(r.region, r.community);
+        await api("/rest/v1/outage_reports", { method:"POST", auth:true, headers:{ Prefer:"return=minimal" },
+          body:{ id:r.id, community_id:cid, type:r.type, scope:r.scope, lat:r.lat, lng:r.lng, reported_at:new Date(r.at).toISOString() } });
+        r.synced = true;
+      }catch(e){
+        if(e.status === 409){ r.synced = true; }                 /* already stored or duplicate */
+        else if(!e.status || e.status === 401 || e.status >= 429){ break; }  /* offline, signed out, limited or server error: retry later */
+        else { r.rejected = true; r.error = e.message; }          /* server refused this report */
+      }
+      store.set("bo_reports", reports);
+    }
+  } finally { syncing = false; renderHistory(); refreshLive(); }
+}
+
+async function refreshLive(){
+  if(!hasBackend() || !navigator.onLine) { renderLamp(); return; }
+  const sel = places.find(p => p.id === selected);
+  const prev = live || { rows:[], ann:[] };
+  let next = { at:Date.now(), rows:prev.rows, ann:prev.ann, error:false };
+  try{
+    next.rows = await api("/rest/v1/rpc/community_status", { method:"POST", body: sel ? { p_region:sel.region } : {} });
+  }catch(e){ next.error = true; next.at = prev.at || Date.now(); }
+  try{
+    const iso = encodeURIComponent(new Date().toISOString());
+    next.ann = await api("/rest/v1/official_announcements?select=id,source,title,areas,starts_at,ends_at,source_url,regions(name)&verified=eq.true&or=(ends_at.is.null,ends_at.gte."+iso+")&order=starts_at.asc&limit=30");
+  }catch(e){ /* keep previous announcements */ }
+  detectAlerts(live, next); live = next; store.set("bo_live", live);
+  renderLamp(); renderNearby(); renderAnn();
+  if($("#v-map").classList.contains("on")) showMap();
+}
+$("#refreshBtn").addEventListener("click", () => { refreshLive(); syncQueue(); });
+window.addEventListener("online", () => { syncQueue(); refreshLive(); });
+document.addEventListener("visibilitychange", () => { if(!document.hidden) refreshLive(); });
+
+/* ---------- Map ---------- */
+let map = null, layer = null, mapAllowed = false, leafP = null;
+function loadLeaflet(){
+  if(window.L) return Promise.resolve();
+  if(leafP) return leafP;
+  leafP = new Promise((res, rej) => {
+    const c = document.createElement("link"); c.rel = "stylesheet"; c.href = "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"; document.head.appendChild(c);
+    const sc = document.createElement("script"); sc.src = "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js";
+    sc.onload = res; sc.onerror = () => { leafP = null; rej(new Error("leaflet")); }; document.head.appendChild(sc);
+  });
+  return leafP;
+}
+async function showMap(){
+  const msg = $("#mapMsg");
+  if(prefs.low && !mapAllowed){ msg.innerHTML = '<button class="btn" id="loadMap" type="button">'+t("loadMap")+'</button>'; return; }
+  msg.textContent = "";
+  try{ await loadLeaflet(); }catch(e){ msg.textContent = t("mapOffline"); return; }
+  if(!map){
+    map = L.map("map", { zoomControl:true }).setView([7.95,-1.02], 6);
+    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom:18, attribution:"&copy; OpenStreetMap contributors" }).addTo(map);
+    layer = L.layerGroup().addTo(map);
+  }
+  layer.clearLayers();
+  const pts = reports.filter(r => r.lat !== null);
+  pts.forEach(r => {
+    L.circleMarker([r.lat, r.lng], { radius:9, color: r.type==="POWER_OFF" ? "#FF453A" : "#2ECC71", fillOpacity:.6 })
+      .bindPopup(esc(label.type(r))+" · "+esc(ago(r.at))+" ("+t("unverified")+")").addTo(layer);
+  });
+  const all = pts.map(r => [r.lat,r.lng]);
+  ((live && live.rows) || []).forEach(r => {
+    const i = ST[r.status]; if(!i || r.lat === null || r.lat === undefined) return;
+    const hex = {COMMUNITY_SUPPORTED:"#FF453A",UNVERIFIED:"#FF9F1C",RESTORED:"#2ECC71",RESTORED_UNVERIFIED:"#2ECC71"}[r.status];
+    L.circle([r.lat, r.lng], { radius:1000, color:hex, fillOpacity:.25 }).bindPopup(esc(r.community)+": "+esc(t(i.k))).addTo(layer);
+    all.push([r.lat, r.lng]);
+  });
+  if(all.length) map.fitBounds(L.latLngBounds(all).pad(.4), { maxZoom:14 });
+  setTimeout(() => map.invalidateSize(), 50);
+  if(!all.length) toast(t("noPins"));
+}
+$("#mapMsg").addEventListener("click", e => { if(e.target.closest("#loadMap")){ mapAllowed = true; showMap(); } });
+
+/* ---------- Preferences ---------- */
+const KINDS = ["Home","Work","School","Business","Family","Other"];
+let prefs = Object.assign({ notify:false, out:true, res:true, ann:true, geoDefault:false, fine:false, low:false }, store.get("bo_prefs", {}));
+function renderPrefs(){
+  document.querySelectorAll("[data-pref]").forEach(el => { el.checked = !!prefs[el.dataset.pref]; });
+  $("#rGeo").checked = prefs.geoDefault;
+}
+document.addEventListener("change", e => {
+  const el = e.target.closest("[data-pref]"); if(!el) return;
+  const k = el.dataset.pref;
+  if(k === "notify" && el.checked){
+    if(!("Notification" in window)){ el.checked = false; toast(t("notifDenied")); return; }
+    Notification.requestPermission().then(r => { prefs.notify = r === "granted"; if(!prefs.notify) toast(t("notifDenied")); store.set("bo_prefs", prefs); renderPrefs(); });
+    return;
+  }
+  prefs[k] = el.checked; store.set("bo_prefs", prefs);
+});
+
+/* ---------- Outage events, reliability, patterns ---------- */
+const DAY = 864e5;
+function eventsFor(placeId){
+  const rs = reports.filter(r => r.placeId === placeId).sort((a,b) => a.at - b.at), ev = []; let cur = null;
+  for(const r of rs){
+    if(r.type === "POWER_OFF"){ if(!cur){ cur = { start:r.at, end:null }; ev.push(cur); } }
+    else if(cur){ cur.end = r.at; cur = null; }
+  }
+  return ev.map(e => ({ start:e.start, end:e.end, open:!e.end, stale:!e.end && Date.now()-e.start > DAY }));
+}
+function fmtDur(ms){ const m = Math.round(ms/60000); return m < 60 ? m+" min" : Math.floor(m/60)+" h "+(m%60)+" min"; }
+function renderRel(){
+  const box = $("#relBox"), sel = places.find(p => p.id === selected);
+  if(!sel){ box.innerHTML = '<p class="muted">'+t("addFirst")+'</p>'; return; }
+  const since = Date.now()-30*DAY, ev = eventsFor(sel.id).filter(e => e.start >= since), done = ev.filter(e => e.end);
+  const ms = done.reduce((a,e) => a+(e.end-e.start), 0), hrs = ms/36e5, n = ev.length;
+  const m = reports.filter(r => r.placeId === sel.id && r.at >= since).length;
+  let h = '<p><strong>'+esc(place(sel))+'</strong></p><p class="muted">'+t("relLine").replace("{n}",n).replace("{avg}",done.length ? fmtDur(ms/done.length) : "–").replace("{h}",hrs.toFixed(1)).replace("{m}",m)+'</p>';
+  if(n >= 3){ const sc = Math.max(0, Math.round(100-4*n-hrs));
+    h += '<p style="font-size:1.5rem;font-weight:700;margin-top:8px">'+sc+'<span class="muted" style="font-size:.9rem">/100</span></p><p class="sub">'+t("scoreNote")+'</p>';
+  } else h += '<p class="sub">'+t("relNeed")+'</p>';
+  box.innerHTML = h;
+}
+function renderPat(){
+  const box = $("#patBox"), sel = places.find(p => p.id === selected), ev = sel ? eventsFor(sel.id) : [];
+  if(ev.length < 5){ box.innerHTML = '<p class="muted">'+t("patNone")+'</p>'; return; }
+  const b = [0,0,0,0]; ev.forEach(e => b[Math.floor(new Date(e.start).getHours()/6)]++);
+  const names = ["00:00–06:00","06:00–12:00","12:00–18:00","18:00–24:00"], top = b.indexOf(Math.max.apply(null,b));
+  box.innerHTML = '<p>'+t("patLine").replace("{k}",b[top]).replace("{n}",ev.length).replace("{w}",names[top])+'</p><p class="sub">'+t("patNote")+'</p>';
+}
+
+/* ---------- Home extras: outage timer, tips, my places ---------- */
+function rowFor(p){ return (live && live.rows || []).find(r => norm(r.community)===norm(p.name) && r.region===p.region); }
+function renderHomeExtras(){
+  const sel = places.find(p => p.id === selected), offc = $("#offCard"), prep = $("#prepCard");
+  const ev = sel ? eventsFor(sel.id).find(e => e.open && !e.stale) : null;
+  offc.hidden = !ev;
+  if(ev) offc.innerHTML = '<strong>'+t("offNow").replace("{x}",fmtDur(Date.now()-ev.start))+'</strong><p class="muted" style="margin-top:6px">'+t("offHint")+'</p>';
+  const row = sel ? rowFor(sel) : null;
+  const show = !!ev || !!(row && (row.status === "COMMUNITY_SUPPORTED" || row.status === "UNVERIFIED"));
+  prep.hidden = !show;
+  if(show) prep.innerHTML = '<h2>'+t("prepTitle")+'</h2><ul style="padding-left:20px">'+[1,2,3,4,5].map(i => '<li>'+t("tip"+i)+'</li>').join("")+'</ul>';
+  $("#ovBox").innerHTML = places.length ? places.map(p => {
+    const r = rowFor(p), i = r && ST[r.status];
+    return '<div class="item"><div><button class="btn" data-sel="'+esc(p.id)+'" style="min-height:40px'+(p.id===selected?";border-color:var(--yellow)":"")+'">'+esc(t("k_"+(p.kind||"Other")))+' · '+esc(p.name)+'</button></div><div class="muted" style="text-align:right">'+(i ? '<span class="dot" style="background:'+i.c+'"></span>'+t(i.k) : t("noLive"))+'</div></div>';
+  }).join("") : '<p class="muted">'+t("noPlaces")+'</p>';
+}
+$("#ovBox").addEventListener("click", e => {
+  const b = e.target.closest("[data-sel]"); if(!b) return;
+  selected = b.dataset.sel; store.set("bo_selected", selected); renderAll(); refreshLive();
+});
+
+/* ---------- Alerts (deduplicated, 30-minute cooldown) ---------- */
+function pushAlert(a){
+  const list = store.get("bo_alerts", []); if(list.some(x => x.key === a.key)) return;
+  const cool = store.get("bo_cool", {}), ck = a.pid+"|"+a.kind;
+  if(cool[ck] && Date.now()-cool[ck] < 30*60000) return;
+  cool[ck] = Date.now(); store.set("bo_cool", cool);
+  list.unshift(a); store.set("bo_alerts", list.slice(0,50));
+  if(prefs.notify && prefs[a.kind] && "Notification" in window && Notification.permission === "granted"){
+    try{ new Notification(a.title, { body:a.place, tag:a.key }); }catch(e){}
+  }
+}
+function detectAlerts(prev, next){
+  places.forEach(p => {
+    const f = rows => (rows || []).find(r => norm(r.community)===norm(p.name) && r.region===p.region);
+    const a = f(prev && prev.rows), b = f(next.rows); if(!b) return;
+    const at = new Date(b.last_report_at).getTime(), hour = String(b.last_report_at).slice(0,13);
+    if(b.status === "COMMUNITY_SUPPORTED" && (!a || a.status !== b.status))
+      pushAlert({ key:p.id+"|out|"+hour, kind:"out", pid:p.id, place:place(p), title:t("stSupported"), src:t("srcCommunity"), ver:t("vCommunity"), at });
+    if(b.status === "RESTORED" && (!a || a.status !== b.status))
+      pushAlert({ key:p.id+"|res|"+hour, kind:"res", pid:p.id, place:place(p), title:t("stRestored"), src:t("srcCommunity"), ver:t("vCommunity"), at });
+  });
+  (next.ann || []).forEach(a => places.forEach(p => {
+    if(a.regions && a.regions.name !== p.region) return;
+    const ar = a.areas || []; if(ar.length && !ar.some(x => norm(x)===norm(p.name))) return;
+    pushAlert({ key:"ann|"+a.id+"|"+p.id, kind:"ann", pid:p.id, place:place(p), title:a.source+": "+a.title, src:a.source, ver:t("vOfficial"), at:Date.now() });
+  }));
+  renderAlerts();
+}
+function renderAlerts(){
+  const box = $("#alBox"), list = store.get("bo_alerts", []);
+  if(!list.length){ box.innerHTML = '<p class="muted">'+t("noAlerts")+'</p>'; return; }
+  const col = { out:"var(--red)", res:"var(--green)", ann:"var(--amber)" };
+  box.innerHTML = list.map(a => '<div class="item"><div><span class="dot" style="background:'+(col[a.kind]||"var(--grey)")+'"></span><strong>'+esc(a.title)+'</strong>'+
+    '<div class="muted">'+esc(a.place)+'</div><div class="sub">'+esc(a.src)+' · '+esc(a.ver)+'</div></div><div class="muted">'+ago(a.at)+'</div></div>').join("");
+}
+
+/* ---------- Offline / sync bar ---------- */
+function updateBar(){
+  const bar = $("#bar"), n = reports.filter(r => !r.synced && !r.rejected && !r.localOnly).length;
+  let msg = "";
+  if(!navigator.onLine) msg = t("offlineBar")+(n ? " "+t("waiting").replace("{n}",n) : "");
+  else if(hasBackend() && session && n) msg = t("waiting").replace("{n}",n)+" "+t("tapSync");
+  bar.hidden = !msg; bar.textContent = msg;
+}
+$("#bar").addEventListener("click", () => { syncQueue(); });
+window.addEventListener("online", updateBar); window.addEventListener("offline", updateBar);
+
+/* ---------- Export & privacy controls ---------- */
+function download(name, mime, text){
+  const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([text], { type:mime })); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+}
+function cell(x){ let v = String(x === null || x === undefined ? "" : x); if(/^[=+\-@]/.test(v)) v = "'"+v; return '"'+v.replace(/"/g,'""')+'"'; }
+$("#exCsv").addEventListener("click", () => {
+  const head = ["id","type","scope","region","community","lat","lng","reported_at","synced"];
+  const rows = reports.map(r => [r.id,r.type,r.scope,r.region,r.community,r.lat,r.lng,new Date(r.at).toISOString(),!!r.synced].map(cell).join(","));
+  download("blackout-reports.csv","text/csv",[head.join(",")].concat(rows).join("\n"));
+});
+$("#exJson").addEventListener("click", () => download("blackout-reports.json","application/json",JSON.stringify(reports,null,2)));
+$("#delDev").addEventListener("click", () => {
+  if(!confirm(t("confirmDelDev"))) return;
+  ["bo_reports","bo_places","bo_selected","bo_live","bo_alerts","bo_cool","bo_cc"].forEach(k => { try{ localStorage.removeItem(k); }catch(e){} });
+  reports = []; places = []; selected = null; live = null; saveSession(null); renderAll(); toast(t("deleted"));
+});
+$("#delSrv").addEventListener("click", async () => {
+  if(!hasBackend() || !session){ toast(t("needSignIn")); return; }
+  if(!confirm(t("confirmDelSrv"))) return;
+  try{
+    const uid = JSON.parse(atob(session.access_token.split(".")[1].replace(/-/g,"+").replace(/_/g,"/"))).sub;
+    await api("/rest/v1/outage_reports?user_id=eq."+encodeURIComponent(uid), { method:"DELETE", auth:true });
+    reports.forEach(r => { r.synced = false; r.localOnly = true; }); store.set("bo_reports", reports);
+    renderAll(); toast(t("deleted"));
+  }catch(e){ toast(e.message || t("authFail")); }
+});
+
+/* ---------- Installable app (manifest built at runtime so everything stays in one file) ---------- */
+function makeIcon(sz){
+  const c = document.createElement("canvas"); c.width = c.height = sz;
+  const x = c.getContext("2d"), k = sz/64;
+  x.fillStyle = "#070B16"; x.fillRect(0,0,sz,sz);
+  x.fillStyle = "#FFD60A"; x.beginPath();
+  x.moveTo(36*k,6*k); x.lineTo(16*k,36*k); x.lineTo(30*k,36*k); x.lineTo(26*k,58*k); x.lineTo(48*k,26*k); x.lineTo(34*k,26*k);
+  x.closePath(); x.fill();
+  return c.toDataURL("image/png");
+}
+try{
+  const manifest = {
+    name:"BLACKOUT", short_name:"BLACKOUT", description:"Know before the lights go off.",
+    start_url: location.href.split("#")[0], scope: new URL("./", location.href).href,
+    display:"standalone", orientation:"portrait", background_color:"#070B16", theme_color:"#070B16",
+    icons:[ {src:makeIcon(192),sizes:"192x192",type:"image/png",purpose:"any"}, {src:makeIcon(512),sizes:"512x512",type:"image/png",purpose:"any"} ]
+  };
+  const link = document.createElement("link"); link.rel = "manifest";
+  link.href = URL.createObjectURL(new Blob([JSON.stringify(manifest)], {type:"application/manifest+json"}));
+  document.head.appendChild(link);
+  const ai = document.createElement("link"); ai.rel = "apple-touch-icon"; ai.href = makeIcon(180); document.head.appendChild(ai);
+}catch(e){ /* install still possible from the browser menu */ }
+let deferredInstall = null;
+window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); deferredInstall = e; $("#installBtn").hidden = false; });
+$("#installBtn").addEventListener("click", async () => {
+  if(!deferredInstall) return;
+  deferredInstall.prompt(); deferredInstall = null; $("#installBtn").hidden = true;
+});
+window.addEventListener("appinstalled", () => { $("#installCard").hidden = true; });
+if(window.matchMedia("(display-mode: standalone)").matches || navigator.standalone){ $("#installCard").hidden = true; }
+
+/* ---------- Boot ---------- */
+renderStatic(); renderAll(); syncQueue(); refreshLive();
+setInterval(() => { renderLamp(); renderHomeExtras(); updateBar(); }, 60000);
+setInterval(() => { if(!prefs.low){ refreshLive(); } syncQueue(); }, 120000);
+</script>
+</body>
+</html>
