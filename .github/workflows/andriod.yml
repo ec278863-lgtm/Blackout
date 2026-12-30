@@ -1,0 +1,110 @@
+name: Build BLACKOUT Android APK
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      # Optional release-signing secrets. If they are not set, only the debug APK is built.
+      BLACKOUT_KEYSTORE_BASE64: ${{ secrets.BLACKOUT_KEYSTORE_BASE64 }}
+      BLACKOUT_KEYSTORE_PASSWORD: ${{ secrets.BLACKOUT_KEYSTORE_PASSWORD }}
+      BLACKOUT_KEY_ALIAS: ${{ secrets.BLACKOUT_KEY_ALIAS }}
+      BLACKOUT_KEY_PASSWORD: ${{ secrets.BLACKOUT_KEY_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+
+      # Works in two layouts:
+      #  1) the project files are at the repository root, or
+      #  2) a project zip (for example blackout-app-fixed.zip) was uploaded to the repository root.
+      - name: Locate the Android project
+        id: loc
+        run: |
+          set -e
+          if [ -f settings.gradle.kts ]; then
+            DIR=.
+          else
+            ZIP=$(ls -t ./*.zip 2>/dev/null | head -1 || true)
+            if [ -z "$ZIP" ]; then
+              echo "::error::No Android project found. Upload the project files, or the project zip, to the repository root."
+              exit 1
+            fi
+            mkdir -p _project
+            unzip -q -o "$ZIP" -d _project
+            S=$(find _project -maxdepth 3 -name settings.gradle.kts | head -1)
+            if [ -z "$S" ]; then echo "::error::settings.gradle.kts not found inside $ZIP"; exit 1; fi
+            DIR=$(dirname "$S")
+          fi
+          echo "Project directory: $DIR"
+          echo "dir=$DIR" >> "$GITHUB_OUTPUT"
+
+      # index.html at the project root is the single source of truth for the app screens.
+      - name: Bundle index.html into the app
+        working-directory: ${{ steps.loc.outputs.dir }}
+        run: |
+          if [ -f index.html ]; then
+            mkdir -p app/src/main/assets
+            cp index.html app/src/main/assets/index.html
+          fi
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          build-root-directory: ${{ steps.loc.outputs.dir }}
+
+      - name: Make the Gradle wrapper executable
+        working-directory: ${{ steps.loc.outputs.dir }}
+        run: chmod +x gradlew
+
+      - name: Unit tests
+        working-directory: ${{ steps.loc.outputs.dir }}
+        run: ./gradlew :app:testDebugUnitTest --no-daemon --stacktrace
+
+      - name: Build debug APK
+        working-directory: ${{ steps.loc.outputs.dir }}
+        run: ./gradlew :app:assembleDebug --no-daemon --stacktrace
+
+      - name: Collect debug APK
+        working-directory: ${{ steps.loc.outputs.dir }}
+        run: |
+          mkdir -p "$GITHUB_WORKSPACE/out"
+          cp app/build/outputs/apk/debug/app-debug.apk "$GITHUB_WORKSPACE/out/BLACKOUT-debug.apk"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BLACKOUT-debug-apk
+          path: out/BLACKOUT-debug.apk
+          if-no-files-found: error
+
+      - name: Build signed release APK (only when signing secrets exist)
+        if: env.BLACKOUT_KEYSTORE_BASE64 != ''
+        working-directory: ${{ steps.loc.outputs.dir }}
+        run: |
+          echo "$BLACKOUT_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/blackout.jks"
+          export BLACKOUT_KEYSTORE_FILE="$RUNNER_TEMP/blackout.jks"
+          ./gradlew :app:assembleRelease --no-daemon --stacktrace
+          cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/out/BLACKOUT-release.apk"
+          rm -f "$RUNNER_TEMP/blackout.jks"
+
+      - uses: actions/upload-artifact@v4
+        if: env.BLACKOUT_KEYSTORE_BASE64 != ''
+        with:
+          name: BLACKOUT-release-apk
+          path: out/BLACKOUT-release.apk
+          if-no-files-found: error
